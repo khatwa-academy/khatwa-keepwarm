@@ -2,6 +2,7 @@ name: ping
 # Keeps the free Render service awake. This repo holds nothing but this file: the
 # product source stays in the private khatwa-academy repo. Public repos do not consume
 # the private-repo Actions minutes, so a ten-minute ping costs nothing here.
+# The address is a repository secret (KHATWA_URL) so the public repo does not advertise it.
 on:
   schedule:
     - cron: '*/10 * * * *'
@@ -11,9 +12,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping the site
+        env:
+          SITE: ${{ secrets.KHATWA_URL }}
         run: |
           for i in 1 2 3; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 https://khatwa-academy.onrender.com/api/meta)
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 "$SITE/api/meta")
             echo "attempt $i -> $code"
             [ "$code" = "200" ] && exit 0
             sleep 15
