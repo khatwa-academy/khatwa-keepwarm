@@ -30,15 +30,22 @@ jobs:
         env:
           SITE: ${{ secrets.KHATWA_URL }}
         run: |
-          body=$(curl -s --max-time 90 "$SITE/api/health" || true)
-          echo "health: $body"
-          accounts=$(printf '%s' "$body" | sed -n 's/.*"accounts":\([0-9]*\).*/\1/p')
+          # a deploy restarts the service, and for a few seconds it is up before the
+          # store has loaded, so a single zero is not evidence. Three tries, a minute
+          # apart, then it is a real empty store.
+          for i in 1 2 3; do
+            body=$(curl -s --max-time 90 "$SITE/api/health" || true)
+            echo "attempt $i health: $body"
+            accounts=$(printf '%s' "$body" | sed -n 's/.*"accounts":\([0-9]*\).*/\1/p')
+            if [ -n "$accounts" ] && [ "$accounts" -ge 1 ]; then
+              echo "ok: $accounts accounts"
+              exit 0
+            fi
+            sleep 60
+          done
           if [ -z "$accounts" ]; then
             echo "::error::the health route did not answer with an account count"
-            exit 1
-          fi
-          if [ "$accounts" -lt 1 ]; then
+          else
             echo "::error::the store has no accounts — every login is broken"
-            exit 1
           fi
-          echo "ok: $accounts accounts"
+          exit 1
